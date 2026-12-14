@@ -15,12 +15,41 @@
 ---
 version: 2
 updates:
+  # Hash-locked release build and test dependencies
+  - package-ecosystem: "uv"
+    directory: "/.github/requirements/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 1
+    groups:
+      release_requirements:
+        patterns:
+          - "*"
+    cooldown:
+      default-days: 7
+
+  # uv.lock for the CI tooling, test, and docs dependency groups in pyproject.toml
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    versioning-strategy: "lockfile-only"
+    open-pull-requests-limit: 1
+    groups:
+      ci_requirements:
+        patterns:
+          - "*"
+    cooldown:
+      default-days: 7
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "monthly"
+      interval: "weekly"
     open-pull-requests-limit: 1
     groups:
-      github-actions:
+      github_actions:
         patterns:
           - "*"
+    cooldown:
+      default-days: 7

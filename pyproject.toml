@@ -22,12 +22,8 @@ description = "New Relic Telemetry SDK"
 authors = [{name = "New Relic", email = "open-source@newrelic.com"}]
 maintainers = [{name = "New Relic", email = "open-source@newrelic.com"}]
 readme = "README.md"
-# License requires setuptools>=77.0.3 for pyproject.toml, which is Python 3.9+
-# license = "Apache-2.0"
-# license-files = [
-#     "LICENSE",
-#     "THIRD_PARTY_NOTICES.md",
-# ]
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = ['urllib3<3,>=1.26']
 classifiers = [
@@ -37,20 +33,32 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Programming Language :: Python :: Implementation :: CPython",
     "Programming Language :: Python :: Implementation :: PyPy",
     "Topic :: System :: Monitoring",
 ]
-dynamic = ["version", "license"]
+dynamic = ["version"]
 
 [project.urls]
 Homepage = "https://newrelic.github.io/newrelic-telemetry-sdk-python"
 GitHub = "https://github.com/newrelic/newrelic-telemetry-sdk-python"
 
+[dependency-groups]
+# CI tooling, run with: uv run --locked --only-group ci <tool>
+ci = [
+    "tox",
+    "tox-uv>=1",
+    "coverage",
+    "pre-commit",
+]
+tests = ["pytest", "pytest-cov"]
+docs = ["sphinx<8", "sphinx_rtd_theme"]
+
 [build-system]
 requires = [
-    "setuptools>=61.2",
-    "setuptools_scm>=3.2,<9",
+    "setuptools>=77.0.3",
+    "setuptools_scm>=6,<11",
 ]
 build-backend = "setuptools.build_meta"
 

@@ -1,0 +1,83 @@
+# Copyright 2019 New Relic, Inc.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+---
+name: Trivy
+
+on:
+  pull_request:
+  schedule:
+    - cron: "0 15 * * *"
+
+concurrency:
+  group: ${{ github.ref || github.run_id }}-${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Upload Trivy data
+  trivy:
+    name: Trivy Scan
+    if: success() || failure() # Does not run on cancelled workflows
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write # Upload SARIF results to code scanning
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.23.0
+        with:
+          disable-sudo: true
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+            check.trivy.dev:443
+            github.com:443
+            mirror.gcr.io:443
+            release-assets.githubusercontent.com:443
+
+      # Git Checkout
+      - name: Checkout Code
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan Repository on PR (Table)
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          ignore-unfixed: true
+          format: table
+          exit-code: 1
+          severity: "CRITICAL,HIGH,MEDIUM,LOW"
+
+      - name: Scan Repository on Schedule (SARIF)
+        if: ${{ github.event_name == 'schedule' }}
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          ignore-unfixed: true
+          format: "sarif"
+          output: "trivy-results.sarif"
+          severity: "CRITICAL,HIGH,MEDIUM,LOW"
+
+      - name: Upload Scan Results to Security Tab
+        if: ${{ github.event_name == 'schedule' }}
+        uses: github/codeql-action/upload-sarif@v4.39.5
+        with:
+          sarif_file: "trivy-results.sarif"

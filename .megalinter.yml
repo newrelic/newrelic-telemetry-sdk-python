@@ -35,6 +35,7 @@ ADDITIONAL_EXCLUDED_DIRECTORIES:
 
 ENABLE_LINTERS: # If you use ENABLE_LINTERS variable, all other linters will be disabled by default
   - ACTION_ACTIONLINT
+  - ACTION_ZIZMOR
   - MARKDOWN_MARKDOWNLINT
   - PYTHON_RUFF
   - PYTHON_RUFF_FORMAT
@@ -45,6 +46,12 @@ ENABLE_LINTERS: # If you use ENABLE_LINTERS variable, all other linters will be 
   - YAML_YAMLLINT
 
 FILTER_REGEX_EXCLUDE: cla\.md
+ACTION_ZIZMOR_UNSECURED_ENV_VARIABLES: ["GITHUB_TOKEN"] # Allow online audits
+ACTION_ZIZMOR_CONFIG_FILE: .github/zizmor.yml
+ACTION_ZIZMOR_ARGUMENTS: ["--persona=pedantic"]
+ACTION_ZIZMOR_PRE_COMMANDS: # Fix broken zizmor version in megalinter 10.2.0
+  - command: pip install zizmor==1.33.1
+    cwd: workspace
 PYTHON_DEFAULT_STYLE: ruff
 PYTHON_RUFF_CONFIG_FILE: pyproject.toml
 PYTHON_RUFF_FORMAT_CONFIG_FILE: pyproject.toml
