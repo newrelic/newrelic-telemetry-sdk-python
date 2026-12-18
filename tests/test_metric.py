@@ -13,9 +13,9 @@
 # limitations under the License.
 
 import pytest
-from utils import CustomMapping
 
 from newrelic_telemetry_sdk.metric import CountMetric, GaugeMetric, Metric, SummaryMetric
+from tests.utils import CustomMapping
 
 
 def test_gauge_metric_defaults(freeze_time):

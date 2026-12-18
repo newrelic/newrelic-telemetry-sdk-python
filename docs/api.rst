@@ -1,57 +1,71 @@
-API Reference
-=============
+###############
+ API Reference
+###############
 
 .. module:: newrelic_telemetry_sdk
 
-New Relic HTTP Clients
-----------------------
-.. automodule:: newrelic_telemetry_sdk.client
-    :members:
-    :undoc-members:
-    :inherited-members:
-    :exclude-members: HOST, PATH, PAYLOAD_TYPE, HEADERS, GZIP_HEADER, Client, HTTPResponse
+************************
+ New Relic HTTP Clients
+************************
 
+.. automodule:: newrelic_telemetry_sdk.client
+   :members:
+   :undoc-members:
+   :inherited-members:
+   :exclude-members: HOST, PATH, PAYLOAD_TYPE, HEADERS, GZIP_HEADER, Client, HTTPResponse
 
 .. autoclass:: newrelic_telemetry_sdk.client.HTTPResponse()
-    :members:
+   :members:
 
-Metrics
--------
+*********
+ Metrics
+*********
+
 .. automodule:: newrelic_telemetry_sdk.metric
-    :members:
-    :undoc-members:
-    :exclude-members: Metric
+   :members:
+   :undoc-members:
+   :exclude-members: Metric
 
-Events
--------
+********
+ Events
+********
+
 .. automodule:: newrelic_telemetry_sdk.event
-    :members:
+   :members:
 
-Logs
-----
+******
+ Logs
+******
+
 .. automodule:: newrelic_telemetry_sdk.log
-    :members:
+   :members:
 
-Spans
------
+*******
+ Spans
+*******
+
 .. automodule:: newrelic_telemetry_sdk.span
-    :members:
+   :members:
 
-Batches
--------
+*********
+ Batches
+*********
+
 .. automodule:: newrelic_telemetry_sdk.metric_batch
-    :members:
-    :exclude-members: LOCK_CLS
+   :members:
+   :exclude-members: LOCK_CLS
 
 .. automodule:: newrelic_telemetry_sdk.batch
-    :members:
-    :exclude-members: Batch, LOCK_CLS
-    :inherited-members:
+   :members:
+   :exclude-members: Batch, LOCK_CLS
+   :inherited-members:
 
-Harvester
----------
+***********
+ Harvester
+***********
+
 .. automodule:: newrelic_telemetry_sdk.harvester
-    :members:
-    :exclude-members: EVENT_CLS, run, daemon
-    :show-inheritance:
-    :inherited-members:
+   :members:
+   :exclude-members: EVENT_CLS, run, daemon
+   :show-inheritance:
+   :inherited-members:
