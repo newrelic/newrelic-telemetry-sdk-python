@@ -13,9 +13,9 @@
 # limitations under the License.
 
 import pytest
-from utils import CustomMapping
 
 from newrelic_telemetry_sdk.span import Span
+from tests.utils import CustomMapping
 
 
 def test_span_defaults(freeze_time):

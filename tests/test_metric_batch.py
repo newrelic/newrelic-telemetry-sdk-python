@@ -15,9 +15,9 @@
 import time
 
 import pytest
-from utils import CustomMapping
 
 from newrelic_telemetry_sdk.metric_batch import MetricBatch
+from tests.utils import CustomMapping
 
 
 class VerifyLockMetricBatch(MetricBatch):
