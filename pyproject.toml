@@ -21,12 +21,12 @@ name="newrelic-telemetry-sdk"
 description = "New Relic Telemetry SDK"
 authors = [{name = "New Relic", email = "open-source@newrelic.com"}]
 maintainers = [{name = "New Relic", email = "open-source@newrelic.com"}]
-readme = "README.rst"
+readme = "README.md"
 # License requires setuptools>=77.0.3 for pyproject.toml, which is Python 3.9+
 # license = "Apache-2.0"
 # license-files = [
 #     "LICENSE",
-#     "THIRD_PARTY_NOTICES.rst",
+#     "THIRD_PARTY_NOTICES.md",
 # ]
 requires-python = ">=3.10"
 dependencies = ['urllib3<3,>=1.26']
