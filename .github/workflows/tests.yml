@@ -188,7 +188,8 @@ jobs:
 
       - name: Build Docs
         run: |
-          uv run --locked --only-group ci tox run -e docs
+          uv run --locked --only-group ci \
+            tox run -e docs
         env:
           FORCE_COLOR: "true"
 
@@ -217,6 +218,7 @@ jobs:
     env:
       UV_PYTHON_DOWNLOADS: "manual"
       UV_PYTHON_PREFERENCE: "only-managed"
+      UV_TOOL_PYTHON: "3.13"
 
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -244,16 +246,18 @@ jobs:
 
       - name: Install Python
         run: |
-          uv python install -f --default "${PYTHON_VERSION}"
+          uv python install "${PYTHON_VERSION}"
+          uv python install -f --default "${UV_TOOL_PYTHON}"
         env:
           PYTHON_VERSION: ${{ matrix.python.version }}
 
       - name: Test
         run: |
-          uv run --locked --only-group ci tox run \
-            -v -f "${TOX_PREFIX}" \
-            --result-json="./.tox/${GITHUB_JOB}-${JOB_INDEX}-${GITHUB_RUN_ID}-${JOB_CHECK_RUN_ID}-results.json" \
-            --exit-and-dump-after=900
+          uv run --locked --only-group ci --python="${UV_TOOL_PYTHON}" \
+            tox run \
+              -v -f "${TOX_PREFIX}" \
+              --result-json="./.tox/${GITHUB_JOB}-${JOB_INDEX}-${GITHUB_RUN_ID}-${JOB_CHECK_RUN_ID}-results.json" \
+              --exit-and-dump-after=900
         env:
           FORCE_COLOR: "true"
           TOX_PREFIX: ${{ matrix.python.tox-prefix }}
