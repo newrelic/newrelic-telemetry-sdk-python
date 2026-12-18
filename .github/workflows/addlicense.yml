@@ -22,22 +22,41 @@ on:
       - "**"
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.ref || github.run_id }}-${{ github.workflow }}
+  cancel-in-progress: true
+
 jobs:
-  # Tests
   addlicense:
-    runs-on: ubuntu-latest
+    name: Check License Headers
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # 7.0.0
-
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # 6.3.0
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.23.0
         with:
-          python-version: 3.13
-          architecture: x64
+          disable-sudo: true
+          egress-policy: audit
+
+      - name: Checkout Code
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: false
+          python-version: "3.13"
 
       - name: Check License Headers
         run: |
-          pip install pre-commit
-          pre-commit run --all-files --hook-stage pre-push addlicense --show-diff-on-failure
+          uv run --locked --only-group ci \
+            pre-commit run --all-files --hook-stage pre-push addlicense --show-diff-on-failure
+        env:
+          UV_PYTHON_PREFERENCE: "only-managed"

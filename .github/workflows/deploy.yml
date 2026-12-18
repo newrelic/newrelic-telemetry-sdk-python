@@ -4,100 +4,219 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#     http://www.apache.org/licenses/LICENSE-2.0
+#      http://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
-name: Deploy
+---
+name: Release Step 2 - Deploy Release
 
 on:
-  release:
-    types:
-      - published
+  workflow_dispatch: # Must be dispatched on a tag
+    inputs:
+      deployment_target:
+        description: "Deployment Target"
+        required: true
+        type: choice
+        default: pypi
+        options:
+          - pypi # Production deployment (official repository only)
+          # On forks, uncomment these options to make them available
+          # - testpypi # Upload to test.pypi.org for testing (forks only)
+          # - github-only # Skip package indexes and only publish the Github release (forks only)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release # Only one release run happens at a time
+  cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  # Validate release before anything is built or published.
+  validate:
+    name: Validate Release
     permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # 7.0.0
+      contents: write # Draft releases are only visible to tokens with write access
+    uses: $/.github/workflows/validate-release-metadata.yml
+    with:
+      tag: ${{ github.ref_name }}
+      require_draft: true
+      deployment_target: ${{ inputs.deployment_target }}
 
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # 6.3.0
+  build:
+    name: Build Distributions
+    needs: validate
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.23.0
         with:
-          python-version: "3.x"
-          architecture: x64
+          disable-sudo: true
+          egress-policy: audit
+
+      - name: Checkout Code
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set Up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.13"
 
       - name: Install Dependencies
         run: |
-          pip install -U pip
-          pip install -U build
+          pip install pip --require-hashes --constraint .github/requirements/release-frontend.txt
+          pip install build --require-hashes --constraint .github/requirements/release-frontend.txt
 
-      - name: Build Package
+      - name: Build Source and Wheel Distributions
         run: |
-          python -m build
+          pyproject-build --dependency-constraints-txt=.github/requirements/release-backend.txt
+        env:
+          SOURCE_DATE_EPOCH: ${{ needs.validate.outputs.source_date_epoch }}
 
-      - name: Upload Artifacts
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # 7.0.1
+      # Repack the tarball deterministically.
+      - name: Normalize Source Distribution
+        run: |
+          python .github/scripts/normalize-sdist.py ./dist/*.tar.gz
+        env:
+          SOURCE_DATE_EPOCH: ${{ needs.validate.outputs.source_date_epoch }}
+
+      - name: Upload Source Distribution
+        uses: actions/upload-artifact@v7.0.2
         with:
-          name: dist
-          path: ./dist/*
+          name: sdist
+          path: ./dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload Wheel Distribution
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: wheel
+          path: ./dist/*.whl
           if-no-files-found: error
           retention-days: 1
 
   publish:
-    runs-on: ubuntu-latest
-    environment: pypi
+    name: Publish Release
+    needs:
+      - validate
+      - build
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.deployment_target }}
     permissions:
-      id-token: write # IMPORTANT: this permission is mandatory for trusted publishing
-      attestations: write
-    needs: [build]
-    steps:
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # 8.0.1
-        with:
-          name: dist
-          path: ./dist/
+      contents: write # Publish artifacts to Github releases
+      id-token: write # Sign attestations, and PyPI trusted publishing
+      attestations: write # Create build provenance attestations
+      artifact-metadata: write # Record artifact metadata for attestations
 
-      - name: Upload Package
-        uses: pypa/gh-action-pypi-publish@cef221092ed1bacb1cc03d23a2d87d1d172e277b # 1.14.0
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.23.0
+        with:
+          disable-sudo: true
+          egress-policy: audit
+
+      - name: Download Release Artifacts
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: "{wheel,sdist}"
+          path: ./dist/
+          merge-multiple: true
 
       - name: Attest
-        uses: actions/attest-build-provenance@0f67c3f4856b2e3261c31976d6725780e5e4c373 # 4.1.1
-        id: attest
+        uses: actions/attest@v4.2.2
         with:
           subject-path: |
             ./dist/*.whl
             ./dist/*.tar.gz
 
-  docs:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # 7.0.0
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # 6.3.0
+      # Only used for Forks to test release assets without relying on PyPI or TestPyPI
+      - name: Upload Assets to Draft Release (Forks Only)
+        if: inputs.deployment_target == 'github-only'
+        run: |
+          gh release upload "${TAG}" --repo="${GITHUB_REPOSITORY}" --clobber ./dist/*
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Upload Package to PyPI
+        if: inputs.deployment_target == 'pypi'
+        uses: pypa/gh-action-pypi-publish@v1.14.3
         with:
-          python-version: "3.x"
-          architecture: x64
-      - name: Prepare git directory for docs build
+          # skip-existing lets a re-run finish an upload that stopped partway.
+          skip-existing: true
+
+      - name: Upload Package to TestPyPI
+        if: inputs.deployment_target == 'testpypi'
+        uses: pypa/gh-action-pypi-publish@v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          # skip-existing lets a re-run finish an upload that stopped partway.
+          skip-existing: true
+
+      - name: Publish Draft Release
+        run: |
+          gh release edit "${TAG}" --repo="${GITHUB_REPOSITORY}" --draft=false
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+
+  docs:
+    name: Publish Docs
+    needs: publish
+    runs-on: ubuntu-24.04
+    environment: github-pages
+    permissions:
+      contents: write # Push built docs to the gh-pages branch
+
+    env:
+      UV_PYTHON_PREFERENCE: "only-managed"
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2.23.0
+        with:
+          disable-sudo: true
+          egress-policy: audit
+
+      - name: Checkout Code
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # Required by setuptools_scm to determine the package version
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: false
+          python-version: "3.13"
+
+      # Check out the gh-pages branch as the Sphinx output directory
+      - name: Prepare gh-pages Worktree
         run: |
           git config --local user.name "github-actions[bot]"
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          git fetch origin gh-pages && \
+          git fetch origin gh-pages
           git worktree add --no-checkout -B gh-pages docs/_build origin/gh-pages
-      - name: Install Dependencies
+
+      - name: Build Docs
         run: |
-          pip install -U pip
-          pip install -U wheel setuptools tox
-      - name: Generate docs
-        run: tox -e docs
-      - name: Publish docs
+          uv run --locked --only-group ci tox run -e docs
+
+      # Amend and force push to keep gh-pages as a single rolling commit
+      - name: Publish Docs
+        working-directory: ./docs/_build
         run: |
           git add --all
           git commit --amend --no-edit --date=now
-          git push -f
-        working-directory: ./docs/_build
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
