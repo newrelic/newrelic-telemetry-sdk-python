@@ -209,7 +209,8 @@ jobs:
 
       - name: Build Docs
         run: |
-          uv run --locked --only-group ci tox run -e docs
+          uv run --locked --only-group ci \
+            tox run -e docs
 
       # Amend and force push to keep gh-pages as a single rolling commit
       - name: Publish Docs
